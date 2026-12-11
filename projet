@@ -1,0 +1,287 @@
+#PréIng2 SANCHEZ--CASAMIAN Léa et ADELSKI Héloïse
+#BIO-INFO PROJECT 
+
+import matplotlib.pyplot as plt
+import math
+
+
+
+#file reading fonctions
+
+
+def read_fecal_data(file_path):
+    """Read the CSV file and keep only the colon (fecal) measures.
+    Returns a tuple: (days_abx, bacteria_abx, days_pla, bacteria_pla)"""
+    days_abx = []
+    bacteria_abx = []
+    days_pla = []
+    bacteria_pla = []
+
+    fd = open(file_path, 'r')
+    #The first line contains the column titles: we skip it
+    line = fd.readline()
+    line = fd.readline()
+
+    while line != '':
+        clean_line = line.replace('\n', '')
+        #Ignore empty lines
+        if clean_line != '':
+            data = clean_line.split(';')
+            treatment = data[2]
+            day = int(data[5])
+            site = data[8]
+            bacteria = float(data[9])
+
+            if site.lower() == 'colon':
+                if treatment.lower() == 'antibiotic':
+                    days_abx.append(day)
+                    bacteria_abx.append(bacteria)
+                elif treatment.lower() == 'placebo':
+                    days_pla.append(day)
+                    bacteria_pla.append(bacteria)
+        line = fd.readline()
+
+    fd.close()
+    return (days_abx, bacteria_abx, days_pla, bacteria_pla)
+
+
+def read_organ_data(file_path, organ_name):
+    """Read the CSV file and keep only the measures of one organ
+    (caecum or ileum) at experimental day 0.
+    Returns a tuple: (values_abx, values_pla)"""
+    values_abx = []
+    values_pla = []
+
+    fd = open(file_path, 'r')
+    line = fd.readline()
+    line = fd.readline()
+
+    while line != '':
+        clean_line = line.replace('\n', '')
+        if clean_line != '':
+            data = clean_line.split(';')
+            treatment = data[2]
+            day = int(data[5])
+            site = data[8]
+            bacteria = float(data[9])
+
+            if day == 0 and site.lower() == organ_name:
+                if treatment.lower() == 'antibiotic':
+                    values_abx.append(bacteria)
+                elif treatment.lower() == 'placebo':
+                    values_pla.append(bacteria)
+        line = fd.readline()
+
+    fd.close()
+    return (values_abx, values_pla)
+
+
+
+#calculation functions
+
+
+def get_unique_days(days):
+    """Return the list of days without duplicates, sorted in ascending order."""
+    unique_days = []
+    for day in days:
+        if day not in unique_days:
+            #Find the position where the day must be inserted to keep the list sorted
+            position = 0
+            while position < len(unique_days) and unique_days[position] < day:
+                position = position + 1
+            unique_days.insert(position, day)
+    return unique_days
+
+
+def get_values_of_day(days, bacteria, wanted_day):
+    """Return the list of all bacteria values measured on one given day."""
+    values = []
+    for i in range(len(days)):
+        if days[i] == wanted_day:
+            values.append(bacteria[i])
+    return values
+
+
+def compute_mean(values):
+    """Return the mean of a list of numbers."""
+    total = 0
+    for value in values:
+        total = total + value
+    return total / len(values)
+
+
+def compute_min(values):
+    """Return the smallest number of a list."""
+    smallest = values[0]
+    for value in values:
+        if value < smallest:
+            smallest = value
+    return smallest
+
+
+def compute_max(values):
+    """Return the biggest number of a list."""
+    biggest = values[0]
+    for value in values:
+        if value > biggest:
+            biggest = value
+    return biggest
+
+
+def compute_stats_per_day(unique_days, days, bacteria):
+    """For each day, compute the mean, the minimum and the maximum.
+    Returns a tuple of 3 lists: (means, minimums, maximums)"""
+    means = []
+    minimums = []
+    maximums = []
+    for current_day in unique_days:
+        values = get_values_of_day(days, bacteria, current_day)
+        means.append(compute_mean(values))
+        minimums.append(compute_min(values))
+        maximums.append(compute_max(values))
+    return (means, minimums, maximums)
+
+
+def to_log10(values):
+    """Return a new list containing the log10 of each value."""
+    log_values = []
+    for value in values:
+        log_values.append(math.log10(value))
+    return log_values
+
+
+def make_positions(values, position):
+    """Return a list with the same length as 'values', filled with 'position'
+    (used to place the points of a group on the x axis)."""
+    positions = []
+    for value in values:
+        positions.append(position)
+    return positions
+
+
+
+#graph functions
+
+
+def draw_fecal_graph(unique_days, stats_abx, stats_pla, image_path):
+    """Draw the fecal graph (area between min and max + mean curve)
+    for both groups and save it in an image."""
+    figure, axes = plt.subplots()
+
+    #Antibiotic group (red)
+    mean_abx_log = to_log10(stats_abx[0])
+    min_abx_log = to_log10(stats_abx[1])
+    max_abx_log = to_log10(stats_abx[2])
+    axes.plot(unique_days, mean_abx_log, color='red', linestyle='--', linewidth=1, label='ABX')
+    axes.fill_between(unique_days, min_abx_log, max_abx_log, color='red', alpha=0.2)
+
+    #Placebo group (blue)
+    mean_pla_log = to_log10(stats_pla[0])
+    min_pla_log = to_log10(stats_pla[1])
+    max_pla_log = to_log10(stats_pla[2])
+    axes.plot(unique_days, mean_pla_log, color='blue', linestyle='--', linewidth=1, label='Placebo')
+    axes.fill_between(unique_days, min_pla_log, max_pla_log, color='blue', alpha=0.2)
+
+    axes.set_title('Fecal live bacteria', fontsize=12)
+    axes.set_xlabel('Washout day', fontsize=10)
+    axes.set_ylabel('log10(live bacteria/wet g)', fontsize=10)
+    axes.grid(True, linestyle='--')
+    figure.legend(loc='right')
+
+    figure.savefig(image_path, dpi=300)
+
+
+def draw_organ_graph(values_pla, values_abx, title, image_path):
+    """Draw a box plot (with all the points) for one organ and save it in an image."""
+    values_pla_log = to_log10(values_pla)
+    values_abx_log = to_log10(values_abx)
+
+    figure, axes = plt.subplots()
+
+    #Box plots: placebo on the left, antibiotic on the right
+    axes.boxplot([values_pla_log, values_abx_log], patch_artist=True)
+    axes.set_xticks([1, 2])
+    axes.set_xticklabels(['Placebo', 'ABX'])
+
+    #Every sample is drawn on top of its box
+    positions_pla = make_positions(values_pla_log, 1)
+    positions_abx = make_positions(values_abx_log, 2)
+    axes.scatter(positions_pla, values_pla_log, color='blue', alpha=0.4, s=50, label='Placebo')
+    axes.scatter(positions_abx, values_abx_log, color='red', alpha=0.4, s=50, label='ABX')
+
+    axes.set_title(title, fontsize=14)
+    axes.set_xlabel('Treatment', fontsize=12)
+    axes.set_ylabel('log10(live bacteria/wet g)', fontsize=12)
+    axes.grid(True, linestyle='--')
+    figure.legend(loc='right')
+
+    figure.savefig(image_path, dpi=300)
+
+
+
+#csv writing functions
+
+
+def write_fecal_csv(file_path, days_abx, bacteria_abx, days_pla, bacteria_pla):
+    """Write the filtered fecal data in a CSV file."""
+    fd = open(file_path, 'w')
+    fd.write("treatment;experimental_day;counts_live_bacteria\n")
+    for i in range(len(days_abx)):
+        fd.write(f"Antibiotic;{days_abx[i]};{bacteria_abx[i]}\n")
+    for i in range(len(days_pla)):
+        fd.write(f"Placebo;{days_pla[i]};{bacteria_pla[i]}\n")
+    fd.close()
+
+
+def write_organs_csv(file_path, caecum_abx, caecum_pla, ileum_abx, ileum_pla):
+    """Write the filtered organ data (caecum and ileum) in a CSV file."""
+    fd = open(file_path, 'w')
+    fd.write("sample_site;treatment;counts_live_bacteria\n")
+    for value in caecum_abx:
+        fd.write(f"Caecum;Antibiotic;{value}\n")
+    for value in caecum_pla:
+        fd.write(f"Caecum;Placebo;{value}\n")
+    for value in ileum_abx:
+        fd.write(f"Ileum;Antibiotic;{value}\n")
+    for value in ileum_pla:
+        fd.write(f"Ileum;Placebo;{value}\n")
+    fd.close()
+
+
+
+#main program
+
+
+def main():
+    """Run the whole analysis."""
+    input_path = "data_real.csv"
+
+    #Fecal part 
+    fecal_data = read_fecal_data(input_path)
+    days_abx = fecal_data[0]
+    bacteria_abx = fecal_data[1]
+    days_pla = fecal_data[2]
+    bacteria_pla = fecal_data[3]
+
+    unique_days = get_unique_days(days_abx)
+    stats_abx = compute_stats_per_day(unique_days, days_abx, bacteria_abx)
+    stats_pla = compute_stats_per_day(unique_days, days_pla, bacteria_pla)
+    draw_fecal_graph(unique_days, stats_abx, stats_pla, "fecal live bacteria graph.png")
+
+    #Organ part
+    caecum_data = read_organ_data(input_path, 'caecum')
+    caecum_abx = caecum_data[0]
+    caecum_pla = caecum_data[1]
+    draw_organ_graph(caecum_pla, caecum_abx, 'Cecal live bacteria', "caecum graph.png")
+
+    ileum_data = read_organ_data(input_path, 'ileum')
+    ileum_abx = ileum_data[0]
+    ileum_pla = ileum_data[1]
+    draw_organ_graph(ileum_pla, ileum_abx, 'Ileal live bacteria', "Ileum graph.png")
+
+    #CSV files
+    write_fecal_csv("fecal_filtered.csv", days_abx, bacteria_abx, days_pla, bacteria_pla)
+    write_organs_csv("organs_filtered.csv", caecum_abx, caecum_pla, ileum_abx, ileum_pla)
+
+
+main()
