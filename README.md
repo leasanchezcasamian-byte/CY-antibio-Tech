@@ -8,8 +8,9 @@ It analyses an experiment on mice treated with an antibiotic (red) or a placebo 
 
 From a laboratory CSV file, it creates:
 
-3 graphs (PNG images)
+3 graphs (PNG images)  
 2 filtered CSV files  
+
 How to use  
 Install matplotlib: pip install matplotlib  
 Put projet_bioinfo_cours.py and data_real.csv in the same folder.  
